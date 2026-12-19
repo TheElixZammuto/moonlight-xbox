@@ -399,7 +399,7 @@ void Stats::formatVideoStats(DX::StepTimer const &timer, VIDEO_STATS &stats, cha
 		               stats.receivedFps,
 		               stats.decodedFps,
 		               stats.renderedFps,
-		               Pacer::instance().getPacingImmediate() ? "immediate" : "display-locked");
+		               Pacer::instance().pacingName());
 		if (ret < 0 || (size_t)ret >= (length - offset)) {
 			Utils::Log("Error: stringifyVideoStats length overflow\n");
 			return;

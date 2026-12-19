@@ -170,10 +170,10 @@ namespace moonlight_xbox_dx {
 		return true;
 	}
 
-    void FFMpegDecoder::CompleteInitialization(const std::shared_ptr<DX::DeviceResources>& res, STREAM_CONFIGURATION *config, bool framePacingImmediate) {
+    void FFMpegDecoder::CompleteInitialization(const std::shared_ptr<DX::DeviceResources>& res, STREAM_CONFIGURATION *config, FramePacingMode mode) {
 		this->m_deviceResources = res;
 		this->fps = config->fps;
-		Pacer::instance().init(res, config->fps, res->GetRefreshRate(), framePacingImmediate);
+		Pacer::instance().init(res, config->fps, res->GetRefreshRate(), mode);
 	}
 
 	int FFMpegDecoder::Init(int videoFormat, int width, int height, int redrawRate, void* context, int drFlags) {

@@ -31,6 +31,12 @@ class FrameCadence {
 	//   2+ -> drop some incoming frames (e.g. 120 fps stream on 60 Hz display)
 	int decideAdvanceCount();
 
+	// FIFO preserves order by taking just the next frame. An empty
+	// dequeue repeats the last frame in both display-locked modes.
+	static constexpr int displayLockedAdvance(int cadence, bool catchUp, bool fifo) {
+		return fifo ? 1 : cadence + (catchUp ? 1 : 0);
+	}
+
 	// Lock-free accessors.
 	double displayHz() const;
 	double displayPeriodMs() const;

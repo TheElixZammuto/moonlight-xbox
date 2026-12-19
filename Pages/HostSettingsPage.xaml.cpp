@@ -83,6 +83,7 @@ void HostSettingsPage::OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEv
 	AvailableAudioConfigs->Append("Surround 7.1");
 	AvailableFramePacing->Append("Immediate");
 	AvailableFramePacing->Append("Display-locked");
+	AvailableFramePacing->Append("FIFO");
 	CurrentResolutionIndex = 0;
 	for (int i = 0; i < AvailableResolutions->Size; i++) {
 		if (host->Resolution->Width == AvailableResolutions->GetAt(i)->Width &&
@@ -248,15 +249,13 @@ void HostSettingsPage::AutoStartSelector_SelectionChanged(Platform::Object^ send
 
 void HostSettingsPage::FramePacing_SelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e)
 {
-	auto selectedFramePacing = AvailableFramePacing->GetAt(this->FramePacingComboBox->SelectedIndex);
-
-	if (selectedFramePacing == "Immediate") {
-		FramePacingImmediateDesc->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		FramePacingDisplayLockedDesc->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	} else {
-		FramePacingImmediateDesc->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		FramePacingDisplayLockedDesc->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	}
+	const auto index = FramePacingComboBox->SelectedIndex;
+	if (host == nullptr || index < 0 || static_cast<unsigned int>(index) >= AvailableFramePacing->Size) return;
+	auto selectedFramePacing = AvailableFramePacing->GetAt(index);
+	using Windows::UI::Xaml::Visibility;
+	FramePacingImmediateDesc->Visibility = selectedFramePacing == "Immediate" ? Visibility::Visible : Visibility::Collapsed;
+	FramePacingDisplayLockedDesc->Visibility = selectedFramePacing == "Display-locked" ? Visibility::Visible : Visibility::Collapsed;
+	FramePacingFifoDesc->Visibility = selectedFramePacing == "FIFO" ? Visibility::Visible : Visibility::Collapsed;
 
 	host->FramePacing = selectedFramePacing;
 }

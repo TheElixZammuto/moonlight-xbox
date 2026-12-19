@@ -109,6 +109,11 @@
                 Best for Xbox One. Locks rendering frame rate to refresh rate and evenly spaces frames.
             </TextBlock>
 
+            <TextBlock
+                Name="FramePacingFifoDesc" Grid.Row="9" Grid.Column="2" Visibility="Collapsed" TextWrapping="Wrap">
+                Shows frames in order, one per display refresh. Can reduce skips at the cost of extra delay.
+            </TextBlock>
+
             <TextBlock Grid.Row="10" Grid.Column="0">Show performance stats:</TextBlock>
             <CheckBox
                 Grid.Row="10" Grid.Column="1"

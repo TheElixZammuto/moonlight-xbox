@@ -346,7 +346,13 @@ int MoonlightClient::StartStreaming(std::shared_ptr<DX::DeviceResources> res, St
 	callbacks.rumble = connection_rumble;
 	callbacks.rumbleTriggers = connection_trigger_rumble;
 
-	FFMpegDecoder::instance().CompleteInitialization(res, &config, sConfig->framePacing == "Immediate");
+	auto mode = FramePacingMode::DisplayLocked;
+	if (sConfig->framePacing == "Immediate") {
+		mode = FramePacingMode::Immediate;
+	} else if (sConfig->framePacing == "FIFO") {
+		mode = FramePacingMode::DisplayLockedFifo;
+	}
+	FFMpegDecoder::instance().CompleteInitialization(res, &config, mode);
 	PyroWaveDecoder::instance().CompleteInitialization(res, &config);
 	DECODER_RENDERER_CALLBACKS rCallbacks = FFMpegDecoder::getDecoder();
 

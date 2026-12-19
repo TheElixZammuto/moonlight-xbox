@@ -369,9 +369,7 @@ void StreamPage::resetDecoder_Click(Platform::Object^ sender, Windows::UI::Xaml:
 
 void StreamPage::toggleFramePacing_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e)
 {
-	// thread safe atomic bool
-	bool isImmediate = Pacer::instance().getPacingImmediate();
-	Pacer::instance().setPacingImmediate(isImmediate ? false : true);
+	Pacer::instance().cyclePacingMode();
 }
 
 void StreamPage::toggleCapture_Click(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e)

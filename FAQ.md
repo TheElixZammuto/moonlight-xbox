@@ -137,7 +137,7 @@ This menu lets you send the Xbox button press to Steam, for example. Toggle HDR 
 
 _Reset Decoder_ can be used if there are any compression artifacts. This option also resets the frame pacer and flushes the frame queue.
 
-_Toggle frame pacing mode_ swaps between Immediate and Display-locked. See below for more details.
+_Switch frame pacing mode_ cycles through Immediate, Display-locked and FIFO. Choose the preferred startup mode in host settings. See below for more details.
 
 ### _Show Stats_
 
@@ -181,3 +181,5 @@ The following stats are displayed:
 * Immediate: This is the default frame pacer on Xbox Series and provides the lowest latency at any framerate. Incoming frames are presented at the next available frame interval (8.34ms for 120hz, 16.68ms at 60hz). When receiving the maximum 119.88fps from a compatible server (i.e. not Apollo), this should result in perfect pacing with no dropped frames. At lower framerates, some minor stutter is unavoidable, as this mode optimizes for the lowest latency. When possible, try to run games at or above 120fps. The ideal stream should show all graphs (except bitrate) as a flat line.
 
 * Display-locked: Default for Xbox One. This pacer always renders at the output refresh rate, so it will always deliver 119.88fps regardless of incoming framerate. It uses the incoming timestamps from the host to choose the best time to display each frame. When there aren't enough frames, it will repeat the previous frame. This mode may produce a smoother stream for variable framerates as well as situations such as 24fps within 60fps (3:2 pulldown). This mode can have slightly higher latency.
+
+* FIFO (display-locked) presents the oldest queued frame at each refresh and repeats the last frame when the queue is empty. This avoids discarding extra frames to catch up on variable-rate streams. It may add input delay or uneven frame durations. Bursts can still trigger drops at the three-frame high-water mark.

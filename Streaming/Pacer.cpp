@@ -51,7 +51,7 @@ Pacer::Pacer()
       m_Stopping(false),
       m_StreamFps(0),
       m_RefreshRate(0.0),
-      m_FramePacingImmediate(true),
+      m_PacingMode(FramePacingMode::Immediate),
       m_FrameCadence(),
       m_LastSyncRefreshCount(0),
       m_LastSyncQpc(0),
@@ -82,14 +82,14 @@ void Pacer::deinit() {
 }
 
 /// Reset per-stream timing under the statistics lock before starting the pacing worker.
-void Pacer::init(const std::shared_ptr<DX::DeviceResources> &res, int streamFps, double refreshRate, bool framePacingImmediate) {
+void Pacer::init(const std::shared_ptr<DX::DeviceResources> &res, int streamFps, double refreshRate, FramePacingMode mode) {
 	// The render loop can query pacing before decoder initialization finishes.
 	std::scoped_lock<std::mutex> lock(m_FrameStatsLock);
 	m_Stopping.store(false, std::memory_order_release);
 	m_DeviceResources = res;
 	m_StreamFps = streamFps;
 	m_RefreshRate = refreshRate;
-	m_FramePacingImmediate.store(framePacingImmediate, std::memory_order_release);
+	m_PacingMode.store(mode, std::memory_order_release);
 #ifdef _DEBUG
 	m_GpuPerformanceTimer = std::make_unique<DX::GpuPerformanceTimer>(res);
 #endif
@@ -97,7 +97,7 @@ void Pacer::init(const std::shared_ptr<DX::DeviceResources> &res, int streamFps,
 	m_FrameCadence.init(m_RefreshRate > 0.0 ? m_RefreshRate : 60.0, static_cast<double>(streamFps));
 
 	Utils::Logf("Frame Pacer init: mode %s, streamFps %d, refreshRate %.2f\n",
-	            framePacingImmediate ? "immediate" : "display-locked", m_StreamFps, m_RefreshRate);
+	            pacingName(), m_StreamFps, m_RefreshRate);
 
 	m_vhsum = 0;
 	m_vhcount = 0;
@@ -120,12 +120,26 @@ void Pacer::init(const std::shared_ptr<DX::DeviceResources> &res, int streamFps,
 	m_Running.store(true, std::memory_order_release);
 }
 
-bool Pacer::getPacingImmediate() {
-	return m_FramePacingImmediate.load(std::memory_order_acquire);
+FramePacingMode Pacer::pacingMode() const {
+	return m_PacingMode.load(std::memory_order_acquire);
 }
 
-void Pacer::setPacingImmediate(bool framePacingImmediate) {
-	m_FramePacingImmediate.store(framePacingImmediate, std::memory_order_release);
+const char *Pacer::pacingName() const {
+	switch (pacingMode()) {
+	case FramePacingMode::Immediate: return "immediate";
+	case FramePacingMode::DisplayLockedFifo: return "display-locked FIFO";
+	default: return "display-locked";
+	}
+}
+
+void Pacer::cyclePacingMode() {
+	auto mode = pacingMode();
+	switch (mode) {
+	case FramePacingMode::Immediate: mode = FramePacingMode::DisplayLocked; break;
+	case FramePacingMode::DisplayLocked: mode = FramePacingMode::DisplayLockedFifo; break;
+	case FramePacingMode::DisplayLockedFifo: mode = FramePacingMode::Immediate; break;
+	}
+	m_PacingMode.store(mode, std::memory_order_release);
 }
 
 void Pacer::vsyncHardware() {
@@ -254,14 +268,12 @@ void Pacer::waitForFrame(double timeoutMs) {
 bool Pacer::renderOnMainThread(std::shared_ptr<VideoRenderer> &sceneRenderer) {
 	if (!running()) return false;
 
-	bool didRender = true;
-	if (m_FramePacingImmediate.load(std::memory_order_acquire)) {
-		didRender = renderModeImmediate(sceneRenderer);
-	} else {
-		didRender = renderModeDisplayLocked(sceneRenderer);
+	// Use one snapshot even if the user switches modes mid-frame.
+	const auto mode = pacingMode();
+	if (mode == FramePacingMode::Immediate) {
+		return renderModeImmediate(sceneRenderer);
 	}
-
-	return didRender;
+	return renderModeDisplayLocked(sceneRenderer, mode == FramePacingMode::DisplayLockedFifo);
 }
 
 // Dequeue a new frame if available and immediately render it. When no new frame is available
@@ -318,16 +330,13 @@ bool Pacer::renderModeImmediate(std::shared_ptr<VideoRenderer> &sceneRenderer) {
 //       May do a better job with e.g. 24fps needing 3:2 pulldown
 // Cons: higher latency
 //       more difficult to control queue size, requires additional frame drop logic
-bool Pacer::renderModeDisplayLocked(std::shared_ptr<VideoRenderer> &sceneRenderer) {
+bool Pacer::renderModeDisplayLocked(std::shared_ptr<VideoRenderer> &sceneRenderer, bool fifo) {
 	ZoneScopedC(tracy::Color::Red);
-	// Consume frame(s) according to cadence
-	int advanceCount = m_FrameCadence.decideAdvanceCount();
-
-	// if the queue has too many frames in it, break the cadence and render or drop one extra
-	int queueDepth = FrameQueue::instance().count();
-	if (queueDepth > FRAME_QUEUE_LOW) {
-		advanceCount++;
-	}
+	// Keep cadence tracking warm for stats and live switching. FIFO takes
+	// at most one new frame per refresh. The queue still bounds latency.
+	const int cadence = m_FrameCadence.decideAdvanceCount();
+	const int queueDepth = FrameQueue::instance().count();
+	const int advanceCount = FrameCadence::displayLockedAdvance(cadence, queueDepth > FRAME_QUEUE_LOW, fifo);
 
 	for (int i = 0; i < advanceCount; ++i) {
 		AVFrame *newFrame = FrameQueue::instance().dequeue();

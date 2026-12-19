@@ -65,15 +65,18 @@ struct PresentTracker {
 	std::deque<Entry> pending_;
 };
 
+enum class FramePacingMode { Immediate, DisplayLocked, DisplayLockedFifo };
+
 class Pacer {
   public:
 	// Singleton accessor
 	static Pacer &instance();
 
 	void deinit();
-	void init(const std::shared_ptr<DX::DeviceResources> &res, int maxVideoFps, double refreshRate, bool framePacingImmediate);
-	bool getPacingImmediate();
-	void setPacingImmediate(bool framePacingImmediate);
+	void init(const std::shared_ptr<DX::DeviceResources> &res, int maxVideoFps, double refreshRate, FramePacingMode mode);
+	FramePacingMode pacingMode() const;
+	const char *pacingName() const;
+	void cyclePacingMode();
 	void waitForFrame(double timeoutMs);
 	bool renderOnMainThread(std::shared_ptr<moonlight_xbox_dx::VideoRenderer> &sceneRenderer);
 	bool waitBeforePresent(int64_t deadline);
@@ -106,7 +109,7 @@ class Pacer {
 	}
 
 	bool renderModeImmediate(std::shared_ptr<moonlight_xbox_dx::VideoRenderer> &sceneRenderer);
-	bool renderModeDisplayLocked(std::shared_ptr<moonlight_xbox_dx::VideoRenderer> &sceneRenderer);
+	bool renderModeDisplayLocked(std::shared_ptr<moonlight_xbox_dx::VideoRenderer> &sceneRenderer, bool fifo);
 	void vsyncHardware();
 	void updateFrameStats();
 
@@ -116,7 +119,7 @@ class Pacer {
 	std::atomic<bool> m_Stopping{false};
 	int m_StreamFps;
 	double m_RefreshRate;
-	std::atomic<bool> m_FramePacingImmediate;
+	std::atomic<FramePacingMode> m_PacingMode;
 	std::unique_ptr<DX::GpuPerformanceTimer> m_GpuPerformanceTimer;
 
 	FrameCadence m_FrameCadence;
